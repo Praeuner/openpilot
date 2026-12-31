@@ -737,6 +737,15 @@ sections:
     - type: capability
       field: regen_supported
       equals: true
+  - key: BPLongEVDecel
+    widget: toggle
+    needs_onroad_cycle: true
+    title: '[Longitudinal Tuning] Hybrid/EV Deceleration (Experimental)'
+    description: Use hybrid/EV-specific deceleration thresholds with BluePilot's existing safety limits. Supported Ford hybrids and EVs; takes precedence over Regen Coasting.
+    enablement:
+    - type: capability
+      field: ev_decel_supported
+      equals: true
   - key: disable_downhill_comp_UI
     widget: toggle
     title: '[Longitudinal Tuning] Disable Downhill Compensation'

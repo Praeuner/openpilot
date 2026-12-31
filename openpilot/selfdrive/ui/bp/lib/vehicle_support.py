@@ -7,6 +7,7 @@ With no car known yet, or with an empty opendbc_repo, everything counts as suppo
   with that flag.
 - Regen coasting: a hybrid/EV (the cluster's hybrid data), the car's regen is what the setting uses. The deeper floor
   further needs a BEV with a pack limit, which the car code decides at start-up; the setting is harmless without it.
+- Experimental hybrid/EV deceleration: Fords with the hybrid cluster data needed by the longitudinal controller.
 - The BlueCruise display on the cluster, and lane changes on it: CAN FD Fords, and not the 16-byte ones
   (FordFlags.TRON), where the car controller leaves the camera's cluster messages alone (car/ford/carcontroller.py).
 - Matching the screen to the dash brightness: every Ford (BodyInfo_3_FD1, which Ford's CarState already reads).
@@ -47,6 +48,11 @@ def power_flow_supported(CP) -> bool:
 def regen_supported(CP) -> bool:
   """A hybrid or EV: regen coasting has regen to use (an ICE Ford's negative propulsion request is engine braking)."""
   return _hybrid_supported(CP, 0)
+
+
+def ev_decel_supported(CP) -> bool:
+  """The experimental decel controller is supported on Ford hybrids and EVs with HEV cluster data."""
+  return regen_supported(CP)
 
 
 def battery_supported(CP) -> bool:

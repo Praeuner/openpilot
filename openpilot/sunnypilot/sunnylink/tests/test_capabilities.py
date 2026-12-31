@@ -101,6 +101,7 @@ class TestCapabilitiesShape(OpenpilotTestCase):
   def test_car_fields_are_capabilities(self):
     assert set(CAR_CAPABILITY_FIELDS) <= set(CAPABILITY_FIELDS)
     assert "custom_model_active" not in CAR_CAPABILITY_FIELDS
+    assert "ev_decel_supported" in CAR_CAPABILITY_FIELDS
 
   def test_string_defaults_are_strings(self, caps):
     assert isinstance(caps["brand"], str)

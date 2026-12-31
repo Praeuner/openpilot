@@ -13,7 +13,8 @@ from opendbc.sunnypilot.car.ford.bluepilot.carstate_ext import FORD_FLAG_BP_HEV_
 from openpilot.common.params import Params
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.bp.lib.vehicle_support import (battery_supported, blinker_hold_supported, canfd_radar_supported,
-                                                            cluster_display_supported, power_flow_supported, regen_supported)
+                                                            cluster_display_supported, ev_decel_supported, power_flow_supported,
+                                                            regen_supported)
 from openpilot.system.ui.lib.application import gui_app
 
 BOTH = FORD_FLAG_BP_HEV_CLUSTER_DATA | FORD_FLAG_BP_HEV_BATTERY_DATA
@@ -27,10 +28,11 @@ def _tron_exposed():
   return contextlib.nullcontext() if hasattr(FordFlags, "TRON") else mock.patch.object(FordFlags, "TRON", TRON, create=True)
 
 
-def _cp(brand: str = "ford", flags: int = 0):
+def _cp(brand: str = "ford", flags: int = 0, car_fingerprint: str = ""):
   CP = car.CarParams.new_message()
   CP.brand = brand
   CP.flags = flags
+  CP.carFingerprint = car_fingerprint
   return CP
 
 
@@ -61,6 +63,15 @@ class TestHybridSupport(OpenpilotTestCase):
                       (_cp("toyota", FORD_FLAG_BP_HEV_CLUSTER_DATA), False)):
       with self.subTest(brand=None if CP is None else CP.brand, flags=None if CP is None else CP.flags):
         self.assertEqual(regen_supported(CP), shown)
+
+  def test_ev_decel_needs_ford_hybrid_or_ev_data(self):
+    for CP, shown in ((None, True), (_cp(flags=0), False),
+                      (_cp(flags=FORD_FLAG_BP_HEV_CLUSTER_DATA, car_fingerprint="FORD_MUSTANG_MACH_E_MK1"), True),
+                      (_cp(flags=FORD_FLAG_BP_HEV_CLUSTER_DATA, car_fingerprint="FORD_F_150_MK14"), True),
+                      (_cp("toyota", FORD_FLAG_BP_HEV_CLUSTER_DATA), False), (_cp("toyota"), False)):
+      with self.subTest(brand=None if CP is None else CP.brand,
+                        fingerprint=None if CP is None else CP.carFingerprint):
+        self.assertEqual(ev_decel_supported(CP), shown)
 
   def test_cluster_display_on_canfd_fords_on_the_public_pin(self):
     for CP, shown in ((None, True), (_cp(flags=CANFD), True), (_cp(), False), (_cp("toyota", CANFD), False)):
@@ -140,6 +151,15 @@ class TestSettingsRows(OpenpilotTestCase):
       with self.subTest(flags=None if CP is None else CP.flags):
         self._assert_tici_row(header, layout._regen_blend, supported)
 
+  def test_tici_hybrid_ev_decel_row(self):
+    for CP, supported in ((None, True), (_cp(flags=0), False),
+                          (_cp(flags=FORD_FLAG_BP_HEV_CLUSTER_DATA, car_fingerprint="FORD_MUSTANG_MACH_E_MK1"), True),
+                          (_cp(flags=FORD_FLAG_BP_HEV_CLUSTER_DATA, car_fingerprint="FORD_F_150_MK14"), True)):
+      layout = self._tici(CP)
+      header = next(h for h in layout._section_headers if layout._ev_decel in h._managed_items)
+      with self.subTest(fingerprint=None if CP is None else CP.carFingerprint):
+        self._assert_tici_row(header, layout._ev_decel, supported)
+
   def test_tici_cluster_rows(self):
     Params().put_bool("send_hands_free_cluster_msg", True, block=True)
     for CP, supported in ((None, True), (_cp(flags=CANFD), True), (_cp(), False)):
@@ -198,6 +218,18 @@ class TestSettingsRows(OpenpilotTestCase):
         self.assertTrue(panel.regen_blend.is_visible)
         self.assertEqual(panel.regen_blend.enabled, supported)
         self.assertEqual(panel.regen_blend.value, "" if supported else MICI_NOTE)
+
+  def test_mici_hybrid_ev_decel(self):
+    from openpilot.selfdrive.ui.bp.mici.layouts.settings.longitudinal_mici import LongitudinalLayoutMici
+    for CP, supported in ((None, True), (_cp(flags=0), False),
+                          (_cp(flags=FORD_FLAG_BP_HEV_CLUSTER_DATA, car_fingerprint="FORD_MUSTANG_MACH_E_MK1"), True),
+                          (_cp(flags=FORD_FLAG_BP_HEV_CLUSTER_DATA, car_fingerprint="FORD_F_150_MK14"), True)):
+      with mock.patch.object(self.ui_state, "CP", CP), self.subTest(fingerprint=None if CP is None else CP.carFingerprint):
+        panel = LongitudinalLayoutMici()
+        panel.show_event()
+        self.assertTrue(panel.ev_decel.is_visible)
+        self.assertEqual(panel.ev_decel.enabled, supported)
+        self.assertEqual(panel.ev_decel.value, "" if supported else MICI_NOTE)
 
   def test_mici_cluster(self):
     from openpilot.selfdrive.ui.bp.mici.layouts.settings.bluecruise_mici import BlueCruiseLayoutMici
